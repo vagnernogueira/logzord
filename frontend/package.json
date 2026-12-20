@@ -1,6 +1,6 @@
 {
   "name": "logzord-frontend",
-  "version": "1.2.56",
+  "version": "1.2.57",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,7 +13,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@vagnernogueira/vsshellcode": "^1.6.0",
+    "@vagnernogueira/vsshellcode": "^1.6.1",
     "dexie": "^4.4.7",
     "vue": "^3.5.45"
   },
