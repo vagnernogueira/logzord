@@ -5,7 +5,7 @@
 # build e `nodejs~${NODE_VERSION}` do apk na imagem final. O apk é usado em vez
 # de copiar o binário de node:*-alpine porque este é ~2x maior (ICU completo e
 # libs estáticas).
-ARG NODE_VERSION=24.22
+ARG NODE_VERSION=24.24
 ARG ALPINE_VERSION=3.24
 ARG NGINX_VERSION=1.31.8
 
