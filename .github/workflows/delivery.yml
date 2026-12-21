@@ -12,7 +12,9 @@ permissions:
 jobs:
   validate:
     if: github.ref_type != 'tag' || github.event_name != 'push'
-    uses: vagnernogueira/ci-workflows/.github/workflows/validate.yml@c00a4330d791da8c5e4af9159a3ca43deca7e0fc
+    uses: vagnernogueira/ci-workflows/.github/workflows/validate.yml@7a4e8f142a06b9796cf9f5180f28ba83dec7abbd
+    secrets:
+      packages-token: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && secrets.GH_PACKAGES_TOKEN || '' }}
 
   frontend:
     if: ${{ !github.event.deleted }}
@@ -47,7 +49,7 @@ jobs:
     permissions:
       contents: write
       packages: write
-    uses: vagnernogueira/ci-workflows/.github/workflows/release-web.yml@c00a4330d791da8c5e4af9159a3ca43deca7e0fc
+    uses: vagnernogueira/ci-workflows/.github/workflows/release-web.yml@7a4e8f142a06b9796cf9f5180f28ba83dec7abbd
     with:
       require-endpoints: true
     secrets:
