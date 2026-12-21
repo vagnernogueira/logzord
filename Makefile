@@ -1,16 +1,74 @@
-.PHONY: run stop build logs clean log-gen stop-log-gen reset-log-gen
+.PHONY: dev test check check-backend check-frontend build-local test-image run status stop build logs clean log-gen stop-log-gen reset-log-gen
 
 # Como estamos operando com podman, usaremos podman-compose ou o comando nativo podman compose
-COMPOSE ?= podman compose
+COMPOSE ?= podman compose -p $(LOGZORD_NAME)
 CONTAINER_ENGINE ?= podman
 LOG_GENERATOR_SCRIPT ?= ./wkr/generate-logs.sh
 LOG_GENERATOR_PIDFILE ?= ./wkr/generate-logs.pid
 LOG_GENERATOR_OUT ?= ./wkr/generate-logs.out
 
+VERSION ?= latest
+REGISTRY := ghcr.io/vagnernogueira/logzord
+export LOGZORD_IMAGE := $(REGISTRY)$(if $(filter sha256:%,$(VERSION)),@,:$(if $(filter latest v%,$(VERSION)),,v))$(VERSION)
+export LOGZORD_PORT ?= 3001
+export LOGZORD_NAME ?= logzord
+.DEFAULT_GOAL := run
+
+dev:
+	npm run dev
+
+test:
+	npm --workspace=backend run test
+	npm --workspace=frontend run test
+
+# O runner compartilhado chega sem dependências ou secrets. O job frontend
+# instala o workspace privado e completa as verificações na mesma revisão.
+check:
+	node scripts/check-version.cjs
+ifeq ($(GITHUB_ACTIONS),true)
+	npm exec --yes --package=node@24 -- npm ci --workspace=backend --include-workspace-root=false
+	npm exec --yes --package=node@24 -- $(MAKE) check-backend
+else
+	$(MAKE) check-backend
+	$(MAKE) check-frontend
+endif
+
+check-backend:
+	npm --workspace=backend run lint
+	npm --workspace=backend run test
+
+check-frontend:
+	npm --workspace=frontend run lint
+	npm --workspace=frontend run typecheck
+	npm --workspace=frontend run test
+	$(MAKE) build-local
+
+build-local:
+	npm --workspace=frontend run build
+
+test-image:
+	@test "$(COMPONENT)" = logzord && test "$(OUTPUT)" = logzord && test -n "$(IMAGE)"
+	@CONTAINER_ENGINE="$(CONTAINER_ENGINE)" sh scripts/test-image.sh "$(IMAGE)" "$(VERSION)"
+
 run:
-	@echo "Subindo a imagem publicada no GHCR (ghcr.io/vagnernogueira/logzord:latest), nao um build local. Para usar imagem local, veja os comentarios em compose.yaml."
-	$(COMPOSE) pull
-	$(COMPOSE) up -d
+	$(CONTAINER_ENGINE) pull "$(LOGZORD_IMAGE)"
+	@set -eu; \
+	expected=$$($(CONTAINER_ENGINE) image inspect --format '{{.Id}}' "$(LOGZORD_IMAGE)"); \
+	current=$$($(CONTAINER_ENGINE) inspect --type container --format '{{.Image}} {{.State.Running}} {{index .Config.Labels "com.docker.compose.project"}}' "$(LOGZORD_NAME)" 2>/dev/null || true); \
+	case "$$current" in ""|*" $(LOGZORD_NAME)") ;; *) echo "Contêiner de outro projeto" >&2; exit 1 ;; esac; \
+	if [ -z "$$current" ]; then \
+		$(COMPOSE) up -d; \
+	elif [ "$$current" != "$$expected true $(LOGZORD_NAME)" ] || \
+	   [ "$$($(CONTAINER_ENGINE) port "$(LOGZORD_NAME)" 3001/tcp)" != "127.0.0.1:$(LOGZORD_PORT)" ]; then \
+		$(COMPOSE) up -d --force-recreate; \
+	fi
+	@sh scripts/health.sh "$(LOGZORD_PORT)"
+	@test "$$($(CONTAINER_ENGINE) inspect --format '{{.Image}}' "$(LOGZORD_NAME)")" = "$$($(CONTAINER_ENGINE) image inspect --format '{{.Id}}' "$(LOGZORD_IMAGE)")"
+
+status:
+	$(COMPOSE) ps
+	$(CONTAINER_ENGINE) inspect --format '{{.ImageName}} {{.ImageDigest}} {{index .Config.Labels "org.opencontainers.image.revision"}}' "$(LOGZORD_NAME)"
+	@sh scripts/health.sh "$(LOGZORD_PORT)"
 
 stop:
 	@echo "Parando os serviços do Logzord..."
@@ -27,7 +85,7 @@ build:
 	chmod 600 "$$secret_file"; \
 	printf '%s' "$$GITHUB_TOKEN" > "$$secret_file"; \
 	echo "Construindo a imagem do Logzord..."; \
-	$(CONTAINER_ENGINE) build --secret id=GITHUB_TOKEN,src="$$secret_file",type=file -f Containerfile -t logzord .
+	$(CONTAINER_ENGINE) build --secret id=GITHUB_TOKEN,src="$$secret_file",type=file -f Dockerfile.logzord -t logzord .
 
 logs:
 	$(COMPOSE) logs -f
