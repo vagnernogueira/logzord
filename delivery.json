@@ -2,6 +2,14 @@
   "schemaVersion": 1,
   "branch": "main",
   "components": [
-    {"id": "logzord", "profile": "web", "tagPrefix": "v", "outputs": ["logzord"]}
+    {
+      "id": "logzord",
+      "profile": "web",
+      "tagPrefix": "v",
+      "outputs": [
+        "logzord"
+      ],
+      "imageLayout": "root"
+    }
   ]
 }

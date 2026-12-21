@@ -91,7 +91,7 @@ O contrato web em `delivery.json` usa um componente e uma imagem, ambos chamados
 | Push de `vX.Y.Z-rc.N`, N positivo | Repete as validações, testa a imagem por digest e publica a versão completa e uma pré-release, preservando os aliases estáveis. |
 | Push de `vX.Y.Z` | Após os mesmos testes, promove o digest para `vX.Y.Z`, `vX.Y`, `vX` e `latest` e cria a release. Versões anteriores à última release estável são recusadas. |
 
-O build usa uma tag temporária `run-<id>-<tentativa>` em `ghcr.io/vagnernogueira/logzord`. As notas da release incluem a revisão e o comando de pull por digest. Para testar uma imagem já baixada, execute `make test-image COMPONENT=logzord OUTPUT=logzord VERSION=1.2.58 IMAGE=ghcr.io/vagnernogueira/logzord:v1.2.58`.
+O build usa uma tag temporária `run-<id>-<tentativa>` em `ghcr.io/vagnernogueira/logzord`. O arquivo delivery-release.json da release registra a revisão e a imagem por digest. Para testar uma imagem já baixada, execute `make test-image COMPONENT=logzord OUTPUT=logzord VERSION=1.2.58 IMAGE=ghcr.io/vagnernogueira/logzord:v1.2.58`.
 
 Configure `GH_PACKAGES_TOKEN`, `FRONTEND_HTTP_URL` e `FRONTEND_WS_URL` em **Settings > Secrets and variables > Actions**. O Dependabot não lê secrets de Actions: cadastre também `GH_PACKAGES_TOKEN` em **Settings > Secrets and variables > Dependabot**, senão os PRs dele falham no `npm ci`. `GITHUB_TOKEN` é fornecido automaticamente pelo GitHub Actions e não pode ser criado como secret do repositório:
 

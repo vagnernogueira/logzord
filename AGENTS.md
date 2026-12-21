@@ -55,13 +55,16 @@ Formato por tipo de demanda:
 
 Antes de entregar, confirmar cada item: fonte de maior precedência usada · conflitos documentais tratados · afirmações ancoradas no código atual ou marcadas como proposta · suposições explícitas · escopo respeitado · critérios de aceite verificáveis.
 
-<!-- project-delivery:begin sha256=5eeae9ae415ae6db12b3e1f1747905076deff705b74c3cd65647096fbacba564 -->
+<!-- project-delivery:begin sha256=826aa33d3a8693b59009f182e81738b8f94fe606b4b5f6ba9accb7e216f48179 -->
 ## Entrega por tag
 
 Antes de mudar testes, build ou entrega, confira delivery.json e Makefile. Use [project-delivery](https://github.com/vagnernogueira/agent-skills/tree/main/skills/project-delivery) para atualizar o contrato e [ci-workflows](https://github.com/vagnernogueira/ci-workflows) para conferir o schema e os workflows reutilizáveis.
 
+- Use `make help` para descobrir os alvos. Documente cada alvo público no formato `alvo - descrição`. Registre a justificativa de cada job local fora deste bloco com `- delivery-exception nome-do-job - motivo técnico`.
 - Desenvolva com `make dev`, rode `make test` e conclua com `make check`. Registre o ambiente e os resultados. Use `make build-local` para pacotes ou imagens sem publicação.
 - PR e push direto na branch padrão validam. Siga git-workflow para integrar mudanças e preparar versões. Informe componente, versão, tag, SHA e saídas antes de publicar.
 - Somente uma tag autorizada publica. Confira a versão, a ancestralidade na branch padrão, os testes e todas as saídas do mesmo SHA. Preserve tags e assets existentes. Uma RC gera pré-release sem mover latest.
 - Implante no VPS somente sob pedido separado, via make com versão explícita. Registre versão anterior, versão ativa, saúde e caminho de rollback. Preserve dados persistentes.
 <!-- project-delivery:end -->
+
+- delivery-exception frontend - O pacote privado vsshellcode exige autenticação para testar e compilar o frontend antes de publicar.

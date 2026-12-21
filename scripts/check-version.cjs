@@ -7,5 +7,5 @@ for (const dir of ['', 'backend', 'frontend']) {
   assert.equal(require('../package-lock.json').packages[dir].version, version)
 }
 assert.deepEqual(require('../delivery.json').components, [
-  { id: 'logzord', profile: 'web', tagPrefix: 'v', outputs: ['logzord'] }
+  { id: 'logzord', profile: 'web', tagPrefix: 'v', outputs: ['logzord'], imageLayout: 'root' }
 ])

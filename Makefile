@@ -1,3 +1,24 @@
+.DEFAULT_GOAL := help
+.PHONY: help
+help:
+	@echo "help - Lista os alvos e seus parâmetros"
+	@echo "dev - Executa o projeto em desenvolvimento"
+	@echo "test - Executa os testes"
+	@echo "check - Executa testes e verificações do projeto"
+	@echo "check-backend - Valida o backend"
+	@echo "check-frontend - Valida e compila o frontend"
+	@echo "build-local - Compila o frontend localmente"
+	@echo "test-image - Testa IMAGE com COMPONENT, VERSION e OUTPUT"
+	@echo "run - Inicia os serviços com a imagem publicada e VERSION"
+	@echo "status - Exibe o estado dos serviços"
+	@echo "stop - Para os serviços sem excluir volumes"
+	@echo "build - Constrói a imagem local com GITHUB_TOKEN"
+	@echo "logs - Acompanha os logs"
+	@echo "clean - Remove contêineres e volumes, inclusive órfãos"
+	@echo "log-gen - Inicia o gerador de logs de teste"
+	@echo "stop-log-gen - Para o gerador de logs"
+	@echo "reset-log-gen - Esvazia o log de teste"
+
 .PHONY: dev test check check-backend check-frontend build-local test-image run status stop build logs clean log-gen stop-log-gen reset-log-gen
 
 # Como estamos operando com podman, usaremos podman-compose ou o comando nativo podman compose
@@ -12,7 +33,6 @@ REGISTRY := ghcr.io/vagnernogueira/logzord
 export LOGZORD_IMAGE := $(REGISTRY)$(if $(filter sha256:%,$(VERSION)),@,:$(if $(filter latest v%,$(VERSION)),,v))$(VERSION)
 export LOGZORD_PORT ?= 3001
 export LOGZORD_NAME ?= logzord
-.DEFAULT_GOAL := run
 
 dev:
 	npm run dev
