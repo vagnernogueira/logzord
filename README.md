@@ -83,9 +83,15 @@ npm --workspace=frontend run test
 
 ## CI/CD
 
-Os workflows de PR e de publicação chamam o mesmo workflow reutilizável (`validate.yml`): lint de frontend e backend, typecheck, testes de frontend e backend e build do frontend. O workflow de publicação é executado em tags `v*` ou manualmente e publica a imagem única (`ghcr.io/vagnernogueira/logzord`) no GHCR somente após esse gate.
+O GitHub Actions executa `validate.yml` nos PRs para `main` e antes de construir a imagem em `docker-publish.yml`. A validação inclui lint e testes dos dois pacotes, typecheck e build do frontend.
 
-Em push de tag `vX.Y.Z`, o workflow também recusa publicar se a versão da tag não bater com a versão do `package.json` raiz do monorepo — falha antes do build/push, com mensagem de erro indicando as duas versões divergentes. Disparo manual via `workflow_dispatch` (sem tag associada) pula essa checagem de propósito.
+| Evento | Resultado após validação |
+| :--- | :--- |
+| Disparo manual (`workflow_dispatch`), inclusive sobre uma tag | Constrói a imagem no runner sem publicar no GHCR nem criar release. |
+| Push de pré-release, como `v1.3.0-rc.1` | Publica apenas a versão completa no GHCR. |
+| Push de tag estável `vX.Y.Z` | Publica `ghcr.io/vagnernogueira/logzord` com as tags `vX.Y.Z`, `vX.Y`, `vX` e `latest`. Cria ou atualiza a GitHub Release com o comando de pull pelo digest SHA-256 retornado pelo build. |
+
+Em pushes de tags `v*`, a versão deve coincidir com o `package.json` da raiz. Uma divergência interrompe o fluxo antes do login e do envio ao GHCR.
 
 Configure `GH_PACKAGES_TOKEN`, `FRONTEND_HTTP_URL` e `FRONTEND_WS_URL` em **Settings > Secrets and variables > Actions**. O Dependabot não lê secrets de Actions: cadastre também `GH_PACKAGES_TOKEN` em **Settings > Secrets and variables > Dependabot**, senão os PRs dele falham no `npm ci`. `GITHUB_TOKEN` é fornecido automaticamente pelo GitHub Actions e não pode ser criado como secret do repositório:
 
