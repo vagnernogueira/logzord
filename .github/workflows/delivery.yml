@@ -12,7 +12,7 @@ permissions:
 jobs:
   validate:
     if: github.ref_type != 'tag' || github.event_name != 'push'
-    uses: vagnernogueira/ci-workflows/.github/workflows/validate.yml@0017375030db99a6ddbe091076f2891ae7c4ccca
+    uses: vagnernogueira/ci-workflows/.github/workflows/validate.yml@3fdaa83bae91bd34ca25d85b64422334c14042db
 
   frontend:
     if: ${{ !github.event.deleted }}
@@ -42,7 +42,7 @@ jobs:
     permissions:
       contents: write
       packages: write
-    uses: vagnernogueira/ci-workflows/.github/workflows/release-web.yml@0017375030db99a6ddbe091076f2891ae7c4ccca
+    uses: vagnernogueira/ci-workflows/.github/workflows/release-web.yml@3fdaa83bae91bd34ca25d85b64422334c14042db
     with:
       require-endpoints: true
     secrets:
