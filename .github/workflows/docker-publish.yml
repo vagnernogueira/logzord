@@ -6,6 +6,9 @@ on:
       - 'v*'
   workflow_dispatch:
 
+env:
+  IMAGE: ghcr.io/vagnernogueira/logzord
+
 permissions:
   contents: read
   packages: read
@@ -18,6 +21,9 @@ jobs:
 
   build:
     needs: validate
+    outputs:
+      stable: ${{ steps.tag.outputs.stable }}
+      digest: ${{ steps.build.outputs.digest }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -26,23 +32,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Version da tag sendo publicada
+      - name: Verificar tag e versão
         id: tag
-        if: startsWith(github.ref, 'refs/tags/')
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-
-      - name: Consistencia tag vs package.json
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.event_name == 'push'
         run: |
-          pkg_version=$(node -p "require('./package.json').version")
-          tag_version="${{ steps.tag.outputs.version }}"
-          if [ "$pkg_version" != "$tag_version" ]; then
-            echo "::error::Versao do package.json ($pkg_version) != versao da tag ($tag_version)"
+          version=$(node -p "require('./package.json').version")
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Versão do package.json ($version) diverge da tag ($GITHUB_REF_NAME)"
             exit 1
           fi
-          echo "Versao coerente: $pkg_version"
+          number='(0|[1-9][0-9]*)'
+          stable="^${number}\.${number}\.${number}"
+          if [[ "$version" =~ ${stable}$ ]]; then
+            echo "stable=true" >> "$GITHUB_OUTPUT"
+          elif [[ ! "$version" =~ ${stable}-[a-zA-Z0-9.-]+$ ]]; then
+            echo "::error::Versão inválida para publicação"
+            exit 1
+          fi
 
       - name: Login to GHCR
+        if: github.event_name == 'push'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -56,19 +65,22 @@ jobs:
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ghcr.io/vagnernogueira/logzord
+          images: ${{ env.IMAGE }}
+          flavor: latest=false
           tags: |
-            type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
-            type=semver,pattern=v{{version}}
-            type=semver,pattern=v{{major}}
-            type=semver,pattern=v{{major}}.{{minor}}
+            type=sha,enable=${{ github.event_name == 'workflow_dispatch' }}
+            type=raw,value=latest,enable=${{ steps.tag.outputs.stable == 'true' }}
+            type=semver,pattern=v{{version}},enable=${{ github.event_name == 'push' }}
+            type=semver,pattern=v{{major}},enable=${{ steps.tag.outputs.stable == 'true' }}
+            type=semver,pattern=v{{major}}.{{minor}},enable=${{ steps.tag.outputs.stable == 'true' }}
 
-      - name: Build and push image
+      - name: Build image
+        id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: ./Containerfile
-          push: true
+          push: ${{ github.event_name == 'push' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
@@ -76,3 +88,26 @@ jobs:
             VITE_WS_URL=${{ secrets.FRONTEND_WS_URL }}
           secrets: |
             GITHUB_TOKEN=${{ secrets.GH_PACKAGES_TOKEN }}
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && needs.build.outputs.stable == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publicar release com digest da imagem
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          notes="Imagem $IMAGE:$GITHUB_REF_NAME"$'\n\n'"    docker pull $IMAGE@$DIGEST"
+          if previous=$(gh release view "$GITHUB_REF_NAME" --json body --jq .body); then
+            if [[ "$previous" != *"$IMAGE@$DIGEST"* ]]; then
+              gh release edit "$GITHUB_REF_NAME" --notes "$notes"$'\n\n'"$previous"
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes "$notes"
+          fi
