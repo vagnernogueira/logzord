@@ -14,7 +14,7 @@
     "dev": "npm run dev:backend & npm run dev:frontend"
   },
   "overrides": {
-    "minimatch": "^11.0.5",
-    "glob": "^14.0.4"
+    "minimatch": "^11.0.8",
+    "glob": "^14.0.6"
   }
 }
