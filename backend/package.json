@@ -1,6 +1,6 @@
 {
   "name": "logzord-backend",
-  "version": "1.2.60",
+  "version": "1.2.61",
   "description": "Logzord Backend",
   "main": "src/index.js",
   "type": "module",
