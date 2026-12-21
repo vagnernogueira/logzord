@@ -1,0 +1,149 @@
+name: Delivery
+on:
+  pull_request:
+  push:
+    branches: ['main']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/vagnernogueira/logzord
+
+jobs:
+  validate:
+    if: ${{ !github.event.deleted }}
+    uses: vagnernogueira/ci-workflows/.github/workflows/validate.yml@53cc93ce9a2d832cbf124de86ea298ac2343fb83
+
+  frontend:
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+        env:
+          GITHUB_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+
+      - run: make check-frontend
+
+  build:
+    needs: [validate, frontend]
+    if: >-
+      github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted &&
+      fromJSON(needs.validate.outputs.plan).profile == 'web'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ fromJSON(needs.validate.outputs.plan).sha }}
+          persist-credentials: false
+      - name: Conferir configuração do frontend
+        env:
+          HTTP_URL: ${{ secrets.FRONTEND_HTTP_URL }}
+          WS_URL: ${{ secrets.FRONTEND_WS_URL }}
+        run: test -n "$HTTP_URL" && test -n "$WS_URL"
+      - name: Login to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build and stage
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./Dockerfile.logzord
+          push: true
+          tags: ${{ env.IMAGE }}:run-${{ github.run_id }}-${{ github.run_attempt }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ github.ref_name }}
+          build-args: |
+            VITE_API_URL=${{ secrets.FRONTEND_HTTP_URL }}
+            VITE_WS_URL=${{ secrets.FRONTEND_WS_URL }}
+          secrets: |
+            GITHUB_TOKEN=${{ secrets.GH_PACKAGES_TOKEN }}
+
+      - name: Testar a imagem publicada por digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          VERSION: ${{ fromJSON(needs.validate.outputs.plan).version }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker pull "$IMAGE@$DIGEST"
+          docker logout ghcr.io
+          make test-image CONTAINER_ENGINE=docker COMPONENT=logzord OUTPUT=logzord VERSION="$VERSION" IMAGE="$IMAGE@$DIGEST"
+
+  publish:
+    needs: [validate, build]
+    runs-on: ubuntu-24.04
+    concurrency: logzord-publish
+    permissions:
+      packages: write
+      contents: write
+    steps:
+      - name: Login to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Promover o digest testado e criar a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+          PLAN: ${{ needs.validate.outputs.plan }}
+        run: |
+          set -euo pipefail
+          jq -e '.sha == env.GITHUB_SHA and .tag == env.GITHUB_REF_NAME' <<< "$PLAN"
+          tag=$GITHUB_REF_NAME
+          test "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          tags=("$tag")
+          flags=(--prerelease --latest=false)
+          if [[ $(jq -r .action <<< "$PLAN") == release ]]; then
+            latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+            [[ "$latest" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            test "$(printf '%s\n' "$tag" "$latest" | sort -V | tail -1)" = "$tag"
+            tags+=("${tag%.*}" "${tag%%.*}" latest)
+            flags=(--latest)
+          fi
+          if docker buildx imagetools inspect "$IMAGE:$tag" >current 2>error; then
+            grep -Eq "^Digest: +$DIGEST$" current
+          else
+            grep -Eqi 'not found|manifest unknown' error || { cat error; exit 1; }
+          fi
+          for alias in "${tags[@]}"; do
+            docker buildx imagetools create --prefer-index=false -t "$IMAGE:$alias" "$IMAGE@$DIGEST"
+            docker buildx imagetools inspect "$IMAGE:$alias" | grep -E "^Digest: +$DIGEST$"
+          done
+          notes=$(printf 'Revisão %s\n\n    docker pull %s@%s' "$GITHUB_SHA" "$IMAGE" "$DIGEST")
+          gh release create "$tag" --verify-tag --title "$tag" --notes "$notes" "${flags[@]}"

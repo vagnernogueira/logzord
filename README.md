@@ -65,33 +65,33 @@ npm --workspace=frontend run build
 ### Como Executar
 
 ```bash
-# Via container (recomendado; requer GITHUB_TOKEN=$GITHUB_PACKAGES_TOKEN configurado acima)
-make build
-make run
-
-# Parar
+# Imagem publicada, com Podman e podman-compose
+make run VERSION=1.2.58
+make status
 make stop
 ```
 
-### Como Executar os Testes
+`make run` aceita versão com ou sem `v`, digest `sha256:…` ou `latest` (padrão).
+Registre o digest de `make status` antes de trocar a imagem. Para rollback,
+use `make run VERSION=sha256:…` com o digest anterior e confira `make status`.
+Para testar em paralelo, use `LOGZORD_NAME=lzteste LOGZORD_PORT=19301` nos três comandos.
+Os arquivos de configuração e logs continuam montados em leitura.
 
-```bash
-npm --workspace=frontend run lint
-npm --workspace=frontend run typecheck
-npm --workspace=frontend run test
-```
+### Desenvolvimento e testes
+
+Após `npm ci`, use `make dev`, `make test` e `make check` (lint e testes de ambos os pacotes, typecheck e build do frontend). `make build-local` compila a SPA. `make build` cria a imagem local com o token de leitura do GitHub Packages. Nenhum desses comandos publica.
 
 ## CI/CD
 
-O GitHub Actions executa `validate.yml` nos PRs para `main` e antes de construir a imagem em `docker-publish.yml`. A validação inclui lint e testes dos dois pacotes, typecheck e build do frontend.
+O contrato web em `delivery.json` usa um componente e uma imagem, ambos chamados `logzord`. Mantenha `versions/logzord.txt`, os três `package.json` e o lockfile sincronizados. A tag deve identificar uma revisão da `main` e corresponder à versão exata.
 
-| Evento | Resultado após validação |
+| Evento | Resultado em `delivery.yml` |
 | :--- | :--- |
-| Disparo manual (`workflow_dispatch`), inclusive sobre uma tag | Constrói a imagem no runner sem publicar no GHCR nem criar release. |
-| Push de pré-release, como `v1.3.0-rc.1` | Publica apenas a versão completa no GHCR. |
-| Push de tag estável `vX.Y.Z` | Publica `ghcr.io/vagnernogueira/logzord` com as tags `vX.Y.Z`, `vX.Y`, `vX` e `latest`. Cria ou atualiza a GitHub Release com o comando de pull pelo digest SHA-256 retornado pelo build. |
+| PR, push na main ou disparo manual (inclusive sobre tag) | Valida contrato, versões, backend e frontend sem publicar. |
+| Push de `vX.Y.Z-rc.N`, N positivo | Repete as validações, testa a imagem por digest e publica a versão completa e uma pré-release, preservando os aliases estáveis. |
+| Push de `vX.Y.Z` | Após os mesmos testes, promove o digest para `vX.Y.Z`, `vX.Y`, `vX` e `latest` e cria a release. Versões anteriores à última release estável são recusadas. |
 
-Em pushes de tags `v*`, a versão deve coincidir com o `package.json` da raiz. Uma divergência interrompe o fluxo antes do login e do envio ao GHCR.
+O build usa uma tag temporária `run-<id>-<tentativa>` em `ghcr.io/vagnernogueira/logzord`. As notas da release incluem a revisão e o comando de pull por digest. Para testar uma imagem já baixada, execute `make test-image COMPONENT=logzord OUTPUT=logzord VERSION=1.2.58 IMAGE=ghcr.io/vagnernogueira/logzord:v1.2.58`.
 
 Configure `GH_PACKAGES_TOKEN`, `FRONTEND_HTTP_URL` e `FRONTEND_WS_URL` em **Settings > Secrets and variables > Actions**. O Dependabot não lê secrets de Actions: cadastre também `GH_PACKAGES_TOKEN` em **Settings > Secrets and variables > Dependabot**, senão os PRs dele falham no `npm ci`. `GITHUB_TOKEN` é fornecido automaticamente pelo GitHub Actions e não pode ser criado como secret do repositório:
 

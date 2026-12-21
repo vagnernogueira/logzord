@@ -1,16 +1,10 @@
 services:
   logzord:
-    # Puxa a imagem publicada no GHCR (ver .github/workflows/docker-publish.yml).
-    # Para testar um build local em vez do registry, comente a linha `image:`
-    # abaixo e descomente o bloco `build:` (requer GITHUB_TOKEN, ver `make build`).
-    image: ghcr.io/vagnernogueira/logzord:latest
-    # build:
-    #   context: .
-    #   dockerfile: Containerfile
-    container_name: logzord
+    image: ${LOGZORD_IMAGE:-ghcr.io/vagnernogueira/logzord:latest}
+    container_name: ${LOGZORD_NAME:-logzord}
     ports:
       # Só loopback: o acesso externo passa pelo Caddy (logzord.vagnernogueira.com).
-      - "127.0.0.1:3001:3001"
+      - "127.0.0.1:${LOGZORD_PORT:-3001}:3001"
     volumes:
       # Montagem dos arquivos de targets e config e do diretório de logs para leitura (ro = read-only)
       - ./backend/targets.json:/app/targets.json:ro
