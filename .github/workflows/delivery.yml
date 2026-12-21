@@ -12,7 +12,7 @@ permissions:
 jobs:
   validate:
     if: github.ref_type != 'tag' || github.event_name != 'push'
-    uses: vagnernogueira/ci-workflows/.github/workflows/validate.yml@3fdaa83bae91bd34ca25d85b64422334c14042db
+    uses: vagnernogueira/ci-workflows/.github/workflows/validate.yml@c00a4330d791da8c5e4af9159a3ca43deca7e0fc
 
   frontend:
     if: ${{ !github.event.deleted }}
@@ -23,10 +23,15 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - id: runtime
+        run: |
+          version=$(jq -er '.nodeVersion' delivery.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: ${{ steps.runtime.outputs.version }}
           cache: npm
 
       - name: Install dependencies
@@ -42,7 +47,7 @@ jobs:
     permissions:
       contents: write
       packages: write
-    uses: vagnernogueira/ci-workflows/.github/workflows/release-web.yml@3fdaa83bae91bd34ca25d85b64422334c14042db
+    uses: vagnernogueira/ci-workflows/.github/workflows/release-web.yml@c00a4330d791da8c5e4af9159a3ca43deca7e0fc
     with:
       require-endpoints: true
     secrets:

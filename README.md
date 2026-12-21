@@ -112,3 +112,10 @@ As URLs do frontend são incorporadas na imagem durante o build via build-args; 
 | [`_docs/ARCHITECTURE.md`](./_docs/ARCHITECTURE.md) | Hub arquitetural — visão, contratos e decisões centrais |
 | [`_docs/PRD.md`](./_docs/PRD.md) | Requisitos do produto |
 | [`AGENTS.md`](./AGENTS.md) | Contexto operacional do projeto (`CLAUDE.md` é symlink) |
+
+### Node.js para desenvolvimento e CI
+
+A versão exata está em `nodeVersion` na raiz de `delivery.json`. Com nvm, execute
+`nvm install "$(node -p 'require("./delivery.json").nodeVersion')"` antes de
+`make check`. Ao atualizar o contrato, confira a compatibilidade das dependências
+e dos runners. O workflow verifica a versão antes dos testes e do empacotamento.

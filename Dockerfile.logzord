@@ -1,10 +1,7 @@
 # syntax=docker/dockerfile:1.7
 
-# Bases fixas. Build e runtime usam a mesma linha do Node (major.minor), com
-# patches de segurança flutuando: node:${NODE_VERSION}-alpine nos estágios de
-# build e `nodejs~${NODE_VERSION}` do apk na imagem final. O apk é usado em vez
-# de copiar o binário de node:*-alpine porque este é ~2x maior (ICU completo e
-# libs estáticas).
+# CI e make build fornecem a versão exata do contrato.
+# O runtime Alpine recebe atualizações de patch da mesma linha major.minor.
 ARG NODE_VERSION=24.24
 ARG ALPINE_VERSION=3.24
 ARG NGINX_VERSION=1.31.8
@@ -50,7 +47,7 @@ RUN npm ci --workspace=backend --omit=dev --include-workspace-root=false \
 # Estágio 3: imagem final — Nginx (estático + proxy reverso) e Node (API/WS) sob supervisord
 FROM docker.io/nginx:${NGINX_VERSION}-alpine${ALPINE_VERSION}
 ARG NODE_VERSION
-RUN apk add --no-cache "nodejs~${NODE_VERSION}" supervisor
+RUN apk add --no-cache "nodejs~${NODE_VERSION%.*}" supervisor
 
 WORKDIR /app
 COPY --from=backend-deps /app/node_modules ./node_modules

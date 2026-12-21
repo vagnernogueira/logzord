@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "nodeVersion": "24.24.0",
   "branch": "main",
   "components": [
     {

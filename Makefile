@@ -46,8 +46,8 @@ test:
 check:
 	node scripts/check-version.cjs
 ifeq ($(GITHUB_ACTIONS),true)
-	npm exec --yes --package=node@24 -- npm ci --workspace=backend --include-workspace-root=false
-	npm exec --yes --package=node@24 -- $(MAKE) check-backend
+	npm ci --workspace=backend --include-workspace-root=false
+	$(MAKE) check-backend
 else
 	$(MAKE) check-backend
 	$(MAKE) check-frontend
@@ -105,7 +105,7 @@ build:
 	chmod 600 "$$secret_file"; \
 	printf '%s' "$$GITHUB_TOKEN" > "$$secret_file"; \
 	echo "Construindo a imagem do Logzord..."; \
-	$(CONTAINER_ENGINE) build --secret id=GITHUB_TOKEN,src="$$secret_file",type=file -f Dockerfile.logzord -t logzord .
+	$(CONTAINER_ENGINE) build --build-arg NODE_VERSION="$$(node -p 'require("./delivery.json").nodeVersion')" --secret id=GITHUB_TOKEN,src="$$secret_file",type=file -f Dockerfile.logzord -t logzord .
 
 logs:
 	$(COMPOSE) logs -f
