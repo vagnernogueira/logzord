@@ -38,6 +38,7 @@ dev:
 	npm run dev
 
 test:
+	sh scripts/test-health.sh
 	npm --workspace=backend run test
 	npm --workspace=frontend run test
 
@@ -45,6 +46,7 @@ test:
 # instala o workspace privado e completa as verificações na mesma revisão.
 check:
 	node scripts/check-version.cjs
+	sh scripts/test-health.sh
 ifeq ($(GITHUB_ACTIONS),true)
 	npm ci --workspace=backend --include-workspace-root=false
 	$(MAKE) check-backend

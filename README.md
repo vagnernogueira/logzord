@@ -32,6 +32,7 @@ O Logzord é uma SPA Vue 3 com backend Node.js que permite monitorar arquivos de
 
 - Node.js 24+
 - Podman ou Docker com Compose
+- `curl` e `jq` no host: `make run`, `make status` e `make test-image` conferem a saúde com `scripts/health.sh`, que valida `GET /api/config` com `jq` e não depende de Node no PATH (`make test` cobre o script com `scripts/test-health.sh`)
 
 ### GitHub Packages
 
