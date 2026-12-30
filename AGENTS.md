@@ -35,6 +35,8 @@ O visual é a casca `@vagnernogueira/vsshellcode` (estilo VS Code); a fonte de v
 
 ## Deploy local
 
+O VPS do Logzord é um ambiente de testes.
+
 Use `make run VERSION=1.2.58` ou `make run VERSION=sha256:…` para ativar uma imagem publicada no GHCR. Sem versão, o padrão continua sendo `latest`. Registre `make status` antes e depois. Para rollback, repita o comando com o digest anterior. `make stop` para a instância sem remover volumes.
 
 A versão final em deploy é acessível em https://logzord.vagnernogueira.com/.
